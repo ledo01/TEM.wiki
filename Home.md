@@ -1,4 +1,4 @@
-# How to use
+﻿# How to use
 
 ## Equipment set-up
 First, open the Julabo cooler and set the tank temperature. Wait until the wanted tank temperature is obtain before launching any script. Make sure that all three of the data acquisition equipment are on (Agilent MUX, BK8600 Power S source and the BK9201 electric load).
@@ -18,7 +18,7 @@ This object allow to measure the temperature of the 8 RTD sensors. It's also use
 
 |Methods| Description  |
 |---|---|
-|`TempSensor(agilent)`|Constructor : This method is automatically used once the object is created.The argument is the object of the Agilent MUX.|
+|`TempSensor(agilent)`|Constructor : This method is automatically used once the object is created. The argument is the object of the Agilent MUX.|
 |`getTemp(obj)`|This method return an array with the temperature of each RTDs going top to bottom. All the temperature recorded are also added to the class variable `temp`.|
 |`getDT(obj)`|This method is used to get the difference of temperature between the two faces of the TEM. The method return an array containing the difference of temperature, the temperature of the hot side and the temperature of the cold side (`[dT,T\_h,T\_c]`).|
 |`plotTemp(obj)`|This method plot 8 subgraph off the temperatures recorded since the initialization of the object.|
@@ -34,22 +34,26 @@ This object allow to measure the temperature of the 8 RTD sensors. It's also use
 ##### Example of use
 
 Let's first create an object of class `TempSensor`
-~~~
+~~~matlab
 rtd = TempSensor(Agilent);
-~~~
+~~~matlab
 Then let's do a temperature measurement
-~~~
+~~~matlab
 getTemp(rtd) %This will output the values of each rtds.
 T_0 = getTemp(rtd); %We could also stored the result in a variable
-~~~
+~~~matlab
 To produce a plot of the temperature of the rtds :
-~~~
+~~~matlab
 plotTemp(rtd);
+~~~matlab
+One can also use the "dot" notation to acces a class methods :
+~~~matlab
+rtd.plotTemp
 ~~~
 It is important to note that this command produce a graph with all the data that was stored using the command `getTemp`. In this exemple, the command was only used twice, so all the graphs would have only two data point.
 
 #### Source
-This object is used to control the power source output voltage, current and if it's on on not.
+This object is used to control the power source output voltage, current and if it's on not.
 
 |Methods|Description|
 |---|---|
@@ -90,27 +94,28 @@ First we need to initialize the connection to all of the devices and make all th
 
 After, we need to set the source and the load to their starting values and open them. To avoid leaving them on to long after all the experiments are done, it's a good habit to put the commands to turn them off at the end of the code.
 
-For the main loop, all will be done in 3 steps. First, we need to measure the temperature. To do so, we need to invoke the command `getTemp` on the `TempSensor` objet. The return value will be assign to the variable `T_O` in order the save it later if we need to. The same will be done to get the difference of temperature. Once all the measuring is done, we need to check if the measured data is interesting or not, in our case, if the system is in permanent regime. If so, we now need to put all the data (temperatures, DT, load, output power, etc) in the `data`. Once that's done, we can change to resistance load ie, increment the resistance list index (`RL_index`). Then, repeat utill the index is at the last position, set `done` to true.
+For the main loop, all will be done in 3 steps. First, we need to measure the temperature. To do so, we need to invoke the command `getTemp` on the `TempSensor` objet. The return value will be assign to the variable `T_O` in order the save it later if we need to. The same will be done to get the difference of temperature. Once all the measuring is done, we need to check if the measured data is interesting or not, in our case, if the system is in permanent regime. If so, we now need to put all the data (temperatures, DT, load, output power, etc) in the `data`. Once that's done, we can change to resistance load ie, increment the resistance list index (`RL_index`). Then, repeat until the index is at the last position, set `done` to true.
 
-After the loop, we want to close all the open equipments (source and load). Then, we can output the data stored to an Excel document.
+After the loop, we want to close all the open equipment (source and load). Then, we can output the data stored to an Excel document.
 
 ```matlab
+% Exemple found in the wiki
+
 %% configuration
-connection; %the connection script
-temperature = TempSensor(Agilent);
-source = Source(BK9201);
-load = Load(BK8600);
+temperature = TempSensor;
+source = Source;
+load = Load;
 V = 10;
 I = 2;
 RL = 0.1:0.1:15; % Array of all the resistance to be used : from 0.1 to 15 ohms with an increment of 0.1
-done = false % A bool that will be only true if all the experiments are done
+done = false; % A bool that will be only true if all the experiments are done
 data = []; % Array with all the data needed
 
 %% Initialization
 setSource(source,V,I) % Set the source voltage and current
-setLoad(load,R[1]); % Set to the first value of R
-On(source); % Open the source
-On(load); % Open the load
+setLoad(load,RL(1)); % Set to the first value of R
+on(source); % Open the source
+on(load); % Open the load
 loop_count = 0;
 RL_index = 1;
 
@@ -121,23 +126,22 @@ while done == false
   [dT_0,T_h,T_c] = getDT(temperature);
   plotTemp(temperature);
 
-  if loop_count > 10
-    if testPR(temperature);
-      data = [data; T_0 dT_0 T_h T_c RL(RL_index) getPower(load)];
-      RL_count = RL_index +1;
-      if RL_index > size(RL,2)
-        done = true;
-      else
-        setLoad(load,RL(RL_index));
-      end
+  if state(temperature);
+    [pl,vl,il] = getPower(load);
+    data = [data; T_0 dT_0 T_h T_c RL(RL_index) pl vl il];
+    RL_count = RL_index +1;
+    if RL_index > size(RL,2)
+      done = true;
+    else
+      setLoad(load,RL(RL_index));
     end
   end
   loop_count = loop_count +1;
   pause(10 - toc);
-end  
+end
 
-Off(source);
-Off(load);
+off(source);
+off(load);
 
 %% Data to xls
 filename = ['nameOfExp-' datestr(now,'ddmmyyHHMM')];
